@@ -626,13 +626,13 @@ static int __folio_migrate_mapping(struct address_space *mapping,
 	newzone = folio_zone(newfolio);
 
 	if (folio_test_swapcache(folio))
-		ci = swap_cluster_get_and_lock_irq(folio);
+		ci = swap_cluster_get_and_lock(folio);
 	else
 		xas_lock_irq(&xas);
 
 	if (!folio_ref_freeze(folio, expected_count)) {
 		if (ci)
-			swap_cluster_unlock_irq(ci);
+			swap_cluster_unlock(ci);
 		else
 			xas_unlock_irq(&xas);
 		return -EAGAIN;
@@ -676,11 +676,10 @@ static int __folio_migrate_mapping(struct address_space *mapping,
 	 */
 	folio_ref_unfreeze(folio, expected_count - nr);
 
-	/* Leave irq disabled to prevent preemption while updating stats */
 	if (ci)
 		swap_cluster_unlock(ci);
 	else
-		xas_unlock(&xas);
+		xas_unlock_irq(&xas);
 
 	/*
 	 * If moved to a different zone then also account
@@ -717,10 +716,10 @@ static int __folio_migrate_mapping(struct address_space *mapping,
 			mod_lruvec_state(new_lruvec, NR_FILE_THPS, nr);
 		}
 		if (test_bit(AS_KERNEL_FILE, &mapping->flags)) {
-			__mod_node_page_state(oldzone->zone_pgdat,
-					      NR_KERNEL_FILE_PAGES, -nr);
-			__mod_node_page_state(newzone->zone_pgdat,
-					      NR_KERNEL_FILE_PAGES, nr);
+			mod_node_page_state(oldzone->zone_pgdat,
+					    NR_KERNEL_FILE_PAGES, -nr);
+			mod_node_page_state(newzone->zone_pgdat,
+					    NR_KERNEL_FILE_PAGES, nr);
 		}
 #ifdef CONFIG_SWAP
 		if (folio_test_swapcache(folio)) {
@@ -730,13 +729,12 @@ static int __folio_migrate_mapping(struct address_space *mapping,
 #endif
 		if (dirty && mapping_can_writeback(mapping)) {
 			mod_lruvec_state(old_lruvec, NR_FILE_DIRTY, -nr);
-			__mod_zone_page_state(oldzone, NR_ZONE_WRITE_PENDING, -nr);
+			mod_zone_page_state(oldzone, NR_ZONE_WRITE_PENDING, -nr);
 			mod_lruvec_state(new_lruvec, NR_FILE_DIRTY, nr);
-			__mod_zone_page_state(newzone, NR_ZONE_WRITE_PENDING, nr);
+			mod_zone_page_state(newzone, NR_ZONE_WRITE_PENDING, nr);
 		}
 		rcu_read_unlock();
 	}
-	local_irq_enable();
 
 	return 0;
 }
