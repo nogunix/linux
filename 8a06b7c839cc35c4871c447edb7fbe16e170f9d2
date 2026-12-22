@@ -1,0 +1,4 @@
+This depends on Shakeel's "mm: don't disable IRQs for swap cache removal
+in __remove_mapping()", which converts the last other user of the _irq
+helpers:
+https://lore.kernel.org/all/20261216154455.2928575-1-shakeel.butt@linux.dev/
